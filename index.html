@@ -813,4 +813,130 @@ footer a{color:var(--band-fg)}
 })();
 </script>
 
+<!-- ===== Replay : bibliothèque des messages + lecteur intégré ===== -->
+<script src="videos.js"></script>
+<style>
+.rp-results{margin-top:28px}
+.rp-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.rp-head h3{margin:0}
+.rp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.rp-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;cursor:pointer;text-align:left;padding:0;font:inherit;color:inherit;display:flex;flex-direction:column}
+.rp-card:hover{transform:translateY(-2px)}
+.rp-card:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.rp-thumb{position:relative;aspect-ratio:16/9;background:#000}
+.rp-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.rp-dur{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.8);color:#fff;font-size:12px;padding:2px 6px;border-radius:6px}
+.rp-play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.rp-play span{width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}
+.rp-t{padding:12px 14px 14px;font-weight:600;line-height:1.35}
+.rp-more{margin-top:18px;text-align:center}
+.rp-modal{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:16px}
+.rp-modal[hidden]{display:none}
+.rp-box{width:100%;max-width:980px}
+.rp-frame{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
+.rp-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.rp-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;color:#fff}
+.rp-bar p{margin:0;font-weight:600}
+.rp-close{background:#fff;color:#111;border:0;border-radius:999px;padding:10px 18px;font:600 15px var(--f-body);cursor:pointer;white-space:nowrap}
+</style>
+<div class="rp-modal" id="rp-modal" hidden role="dialog" aria-modal="true" aria-label="Lecteur vidéo">
+  <div class="rp-box">
+    <div class="rp-frame" id="rp-frame"></div>
+    <div class="rp-bar"><p id="rp-mtitle"></p><button type="button" class="rp-close" id="rp-close">Fermer ✕</button></div>
+  </div>
+</div>
+<script>
+(function(){
+  var V = window.EPR_VIDEOS || [];
+  function norm(s){ return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+  var KW = {
+    'La grâce': [/grace/],
+    'Identité en Christ': [/en christ/,/enfants? de dieu/,/identite/,/heritier/,/a son image/,/naitre de nouveau/,/appartenir a christ/,/de qui es.?tu/,/image as.?tu de dieu/],
+    'Réconciliation': [/reconcili/,/pardon/,/colere/,/condamn/,/\bpaix\b/,/salut/,/bonne nouvelle/],
+    'La foi': [/\bfoi\b/,/\bcroi(re|s)\b/],
+    'Prière': [/\bpri(e|er|ere|eres|ons|ez)\b/],
+    'Vie chrétienne': [/\bvi(e|vre)\b/,/march/,/fruit/,/sanctification/,/combat/,/epreuve/,/temoign/,/victoire/,/repos/,/liberte/],
+    'Le Saint-Esprit': [/esprit/,/dons? spirituel/,/onction/],
+    'Famille et relations': [/famille/,/mariage/,/nos enfants/,/amour/,/\baime/,/prochain/,/ennemis/,/pardonner/]
+  };
+  var PAGE = 24, list = [], shown = 0;
+  var box = document.createElement('div'); box.className = 'rp-results'; box.id = 'rp-results'; box.hidden = true;
+  box.innerHTML = '<div class="rp-head"><h3 id="rp-rtitle"></h3><button type="button" class="btn btn-ghost" id="rp-reset">Tous les thèmes</button></div><div class="rp-grid" id="rp-grid"></div><p class="small" id="rp-none" hidden>Aucun message ne correspond.</p><div class="rp-more"><button type="button" class="btn btn-ghost" id="rp-morebtn" hidden>Afficher plus de messages</button></div>';
+  var anchor = document.getElementById('themes-empty') || document.getElementById('themes');
+  if (anchor) anchor.insertAdjacentElement('afterend', box);
+  var grid = box.querySelector('#rp-grid'), more = box.querySelector('#rp-morebtn');
+  function card(v){
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'rp-card'; b.setAttribute('data-vid', v[0]);
+    b.innerHTML = '<div class="rp-thumb"><img loading="lazy" alt=""><div class="rp-play"><span><svg width="22" height="22" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span></div><span class="rp-dur"></span></div><div class="rp-t"></div>';
+    b.querySelector('img').src = 'https://i.ytimg.com/vi/' + v[0] + '/mqdefault.jpg';
+    b.querySelector('.rp-dur').textContent = v[2] || '';
+    b.querySelector('.rp-t').textContent = v[1];
+    b.addEventListener('click', function(){ openPlayer(v[0], v[1]); });
+    return b;
+  }
+  function renderMore(){
+    list.slice(shown, shown + PAGE).forEach(function(v){ grid.appendChild(card(v)); });
+    shown = Math.min(list.length, shown + PAGE);
+    more.hidden = shown >= list.length;
+  }
+  function show(title, items, scroll){
+    list = items; shown = 0; grid.innerHTML = '';
+    box.querySelector('#rp-rtitle').textContent = title + ' — ' + items.length + ' message' + (items.length > 1 ? 's' : '');
+    box.querySelector('#rp-none').hidden = items.length > 0;
+    box.hidden = false; renderMore();
+    if (scroll) box.scrollIntoView({behavior:'smooth', block:'start'});
+  }
+  function byTheme(name){
+    var res = KW[name] || [new RegExp(norm(name).replace(/^(la|le|les) /,''))];
+    return V.filter(function(v){ var t = norm(v[1]); return res.some(function(r){ return r.test(t); }); });
+  }
+  more.addEventListener('click', renderMore);
+  box.querySelector('#rp-reset').addEventListener('click', function(){
+    box.hidden = true; var s = document.getElementById('rp-search'); if (s) { s.value = ''; s.dispatchEvent(new Event('input')); }
+    var th = document.getElementById('themes'); if (th) th.scrollIntoView({behavior:'smooth', block:'start'});
+  });
+  var themes = document.getElementById('themes');
+  if (themes) themes.addEventListener('click', function(e){
+    var c = e.target.closest('.theme'); if (!c) return;
+    e.preventDefault(); e.stopPropagation();
+    var name = (c.querySelector('h4') || c).textContent.trim();
+    show(name, byTheme(name), true);
+  }, true);
+  var search = document.getElementById('rp-search');
+  if (search) search.addEventListener('input', function(){
+    var q = norm(search.value.trim());
+    if (q.length < 3) { box.hidden = true; return; }
+    show('Recherche « ' + search.value.trim() + ' »', V.filter(function(v){ return norm(v[1]).indexOf(q) >= 0; }), false);
+  });
+  /* Lecteur intégré */
+  var modal = document.getElementById('rp-modal'), frame = document.getElementById('rp-frame'), lastFocus = null;
+  function openPlayer(id, title){
+    lastFocus = document.activeElement;
+    frame.innerHTML = '<iframe allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title=""></iframe>';
+    var f = frame.querySelector('iframe'); f.title = title || 'Vidéo';
+    f.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&playsinline=1&modestbranding=1';
+    document.getElementById('rp-mtitle').textContent = title || '';
+    modal.hidden = false; document.body.style.overflow = 'hidden';
+    document.getElementById('rp-close').focus();
+  }
+  function closePlayer(){
+    modal.hidden = true; frame.innerHTML = ''; document.body.style.overflow = '';
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  window.eprOpenPlayer = openPlayer;
+  document.getElementById('rp-close').addEventListener('click', closePlayer);
+  modal.addEventListener('click', function(e){ if (e.target === modal) closePlayer(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !modal.hidden) closePlayer(); });
+  /* Tous les liens vers une vidéo précise de la chaîne s'ouvrent dans le lecteur du site */
+  document.addEventListener('click', function(e){
+    var a = e.target.closest && e.target.closest('a[href]'); if (!a) return;
+    var h = a.getAttribute('href') || '';
+    var m = h.match(/youtube\.com\/(?:watch\?(?:.*&)?v=|live\/|shorts\/)([\w-]{11})/) || h.match(/youtu\.be\/([\w-]{11})/);
+    if (!m) return;
+    e.preventDefault();
+    var t = ''; for (var i = 0; i < V.length; i++) { if (V[i][0] === m[1]) { t = V[i][1]; break; } }
+    openPlayer(m[1], t || (a.textContent || '').trim().slice(0, 120));
+  }, true);
+})();
+</script>
 </body></html>
