@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transcription EPR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --navy:#2B2E83; --deep:#0E0F30; --gold:#F9B233; --ink:#1b1c3a; --muted:#6b6e98; --bg:#f5f5fb; --card:#fff; --line:#e3e4f2; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Poppins, system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:linear-gradient(120deg,var(--deep),var(--navy)); color:#fff; padding:28px 16px; }
+  header .in, main { max-width:880px; margin:0 auto; }
+  h1 { margin:0; font-weight:700; font-size:26px; }
+  header p { margin:6px 0 0; opacity:.8; font-weight:300; }
+  .k { color:var(--gold); letter-spacing:.2em; font-size:12px; font-weight:500; text-transform:uppercase; }
+  main { padding:24px 16px 60px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; margin-bottom:18px; }
+  #drop { border:2px dashed #c9cbe6; border-radius:14px; padding:34px 16px; text-align:center; cursor:pointer; transition:.2s; }
+  #drop.over { border-color:var(--gold); background:#fff8e8; }
+  #drop strong { display:block; font-size:18px; font-weight:500; }
+  #drop span { color:var(--muted); font-size:14px; }
+  label { font-size:14px; font-weight:500; display:block; margin:14px 0 6px; }
+  select { width:100%; font:inherit; padding:10px; border-radius:10px; border:1px solid var(--line); background:#fff; }
+  button { font:inherit; font-weight:500; border:0; border-radius:999px; padding:12px 22px; cursor:pointer; }
+  .primary { background:var(--gold); color:var(--deep); }
+  .ghost { background:#eceefa; color:var(--navy); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
+  .bar { height:10px; background:#eceefa; border-radius:99px; overflow:hidden; margin-top:12px; }
+  .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--navy),var(--gold)); transition:width .3s; }
+  #status { font-size:14px; color:var(--muted); margin-top:8px; min-height:20px; }
+  #out { white-space:pre-wrap; font-size:15px; line-height:1.65; max-height:60vh; overflow:auto; }
+  #out .t { color:var(--gold); font-weight:500; font-variant-numeric:tabular-nums; }
+  #out .f { display:block; margin:14px 0 4px; color:var(--navy); font-weight:700; }
+  #out .w { background:#fff1d1; }
+  .note { font-size:13px; color:var(--muted); }
+  #list { font-size:14px; margin-top:10px; }
+  #list div { padding:4px 0; border-bottom:1px solid var(--line); }
+</style>
+</head>
+<body>
+<header><div class="in">
+  <div class="k">Église Parole de Réconciliation · v2</div>
+  <h1>Transcription des cultes</h1>
+  <p>Gratuit, sans compte : l'audio est transcrit dans votre navigateur et ne quitte pas l'ordinateur.</p>
+</div></header>
+<main>
+  <div class="card">
+    <div id="drop"><strong>Déposez ici un ou plusieurs fichiers audio ou vidéo</strong><span>MP3, M4A, WAV, MP4… ou cliquez pour choisir</span></div>
+    <input type="file" id="file" accept="audio/*,video/*" multiple hidden>
+    <div id="list"></div>
+    <label for="model">Qualité de transcription</label>
+    <select id="model">
+      <option value="onnx-community/whisper-small">Bonne (Whisper small) - recommandé</option>
+      <option value="onnx-community/whisper-base">Rapide (Whisper base) - pour un ordinateur lent</option>
+      <option value="onnx-community/whisper-large-v3-turbo">Excellente (Whisper large turbo) - carte graphique récente</option>
+    </select>
+    <label><input type="checkbox" id="auto" checked> Télécharger automatiquement le texte (.txt) et les sous-titres (.srt) de chaque fichier terminé</label>
+    <div class="row">
+      <button class="primary" id="go" disabled>Lancer la transcription</button>
+      <button class="ghost" id="stop" disabled>Arrêter</button>
+    </div>
+    <div class="bar"><i id="prog"></i></div>
+    <div id="status">Le premier lancement télécharge le modèle (100 Mo à 800 Mo), ensuite il reste en cache.</div>
+  </div>
+  <div class="card">
+    <div class="row" style="margin:0 0 12px">
+      <button class="ghost" id="dl" disabled>Texte (.txt)</button>
+      <button class="ghost" id="srt" disabled>Sous-titres (.srt)</button>
+      <button class="ghost" id="copy" disabled>Copier</button>
+    </div>
+    <div id="out" class="note">La transcription s'affichera ici au fur et à mesure. Les passages surlignés ont été nettoyés d'une répétition anormale : à réécouter.</div>
+  </div>
+  <p class="note">Moteur : Whisper (OpenAI, licence MIT) via Transformers.js (Hugging Face, licence Apache 2.0). Le son est traité par blocs de 2 minutes, eux-mêmes découpés en fenêtres de 30 s qui se chevauchent de 5 s, pour ne pas perdre de mots aux jonctions. Gardez cet onglet ouvert pendant le traitement.</p>
+</main>
+<script type="module">
+import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1";
+env.allowLocalModels = false;
+
+const $ = (id) => document.getElementById(id);
+const SR = 16000, BLOCK = 120;       // secondes par bloc
+let files = [], stopFlag = false, results = [], asrCache = {};
+
+function pick(list) {
+  files = [...list].filter(Boolean); if (!files.length) return;
+  $("list").innerHTML = files.map((f, i) => '<div id="li' + i + '">⏳ ' + f.name.replace(/</g, "&lt;") + " (" + (f.size/1e6).toFixed(1) + " Mo)</div>").join("");
+  $("go").disabled = false;
+}
+$("drop").onclick = () => $("file").click();
+$("file").onchange = (e) => pick(e.target.files);
+["dragover","dragenter"].forEach(ev => $("drop").addEventListener(ev, e => { e.preventDefault(); $("drop").classList.add("over"); }));
+["dragleave","drop"].forEach(ev => $("drop").addEventListener(ev, e => { e.preventDefault(); $("drop").classList.remove("over"); }));
+$("drop").addEventListener("drop", e => pick(e.dataTransfer.files));
+
+const fmt = (s) => { s = Math.floor(s); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
+  return (h ? h + ":" : "") + String(m).padStart(h ? 2 : 1, "0") + ":" + String(x).padStart(2, "0"); };
+const srtTime = (s) => { const ms = Math.round(s*1000); const h = Math.floor(ms/3600000), m = Math.floor(ms%3600000/60000),
+  x = Math.floor(ms%60000/1000), r = ms%1000; return [h, m, x].map(v => String(v).padStart(2, "0")).join(":") + "," + String(r).padStart(3, "0"); };
+const status = (t) => $("status").textContent = t;
+const prog = (p) => $("prog").style.width = (100*p).toFixed(1) + "%";
+
+async function decode(f) {
+  const buf = await f.arrayBuffer();
+  const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: SR });
+  const audio = await ctx.decodeAudioData(buf);
+  let data = audio.getChannelData(0);
+  if (audio.numberOfChannels > 1) { const b = audio.getChannelData(1); const m = new Float32Array(data.length);
+    for (let i = 0; i < m.length; i++) m[i] = (data[i] + b[i]) / 2; data = m; }
+  ctx.close(); return data;
+}
+
+async function load(model) {
+  if (asrCache[model]) return asrCache[model];
+  const dl = {};
+  const cb = (p) => { if (p.status === "progress" && p.total) { dl[p.file] = [p.loaded, p.total];
+      let l = 0, t = 0; for (const k in dl) { l += dl[k][0]; t += dl[k][1]; }
+      prog(l/t); status("Téléchargement du modèle : " + (l/1e6).toFixed(0) + " / " + (t/1e6).toFixed(0) + " Mo"); } };
+  let r = null;
+  if (navigator.gpu) {
+    try { const a = await navigator.gpu.requestAdapter();
+      if (a) r = { asr: await pipeline("automatic-speech-recognition", model,
+        { device: "webgpu", dtype: { encoder_model: "fp32", decoder_model_merged: "q4" }, progress_callback: cb }), mode: "carte graphique" };
+    } catch (e) { console.warn("WebGPU indisponible, bascule sur le processeur", e); }
+  }
+  if (!r) r = { asr: await pipeline("automatic-speech-recognition", model, { device: "wasm", dtype: "q8", progress_callback: cb }), mode: "processeur" };
+  return asrCache[model] = r;
+}
+
+// Supprime les boucles de répétition typiques de Whisper ("les parisiennes, les parisiennes, ...")
+function unloop(text) {
+  let flagged = false;
+  const out = text.replace(/((?:\S+[\s,.]+){1,6}?)\1{3,}/gi, (m, g) => { flagged = true; return g + "[…] "; });
+  return { text: out.replace(/\s+/g, " ").trim(), flagged };
+}
+
+function render() {
+  $("out").classList.remove("note");
+  $("out").innerHTML = results.map(r => (results.length > 1 ? '<span class="f">' + r.name.replace(/</g, "&lt;") + "</span>" : "") +
+    r.cues.map(c => '<span class="t">[' + fmt(c.s) + "]</span> " + (c.flag ? '<span class="w">' : "") +
+      c.text.replace(/</g, "&lt;") + (c.flag ? "</span>" : "")).join("\n")).join("\n");
+  $("out").scrollTop = $("out").scrollHeight;
+}
+
+const base = (n) => n.replace(/\.[^.]+$/, "");
+const toTxt = (r) => r.cues.map(c => "[" + fmt(c.s) + "] " + c.text).join("\n");
+const toSrt = (r) => r.cues.map((c, i) => (i+1) + "\n" + srtTime(c.s) + " --> " + srtTime(c.e) + "\n" + c.text + "\n").join("\n");
+function save(name, text) { const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" })); a.download = name; a.click(); }
+
+async function transcribe(f, idx, asr, mode) {
+  status("Lecture de " + f.name + "…");
+  const data = await decode(f), total = data.length / SR, nb = Math.ceil(total / BLOCK);
+  const r = { name: f.name, cues: [] }; results.push(r);
+  status("Transcription du premier bloc en cours (cela peut prendre quelques minutes, ne fermez pas l'onglet)…");
+  const t0 = performance.now();
+  for (let b = 0; b < nb && !stopFlag; b++) {
+    const off = b * BLOCK, seg = data.subarray(off*SR, Math.min(data.length, (off+BLOCK)*SR)), segDur = seg.length / SR;
+    const out = await asr(seg, { language: "french", task: "transcribe", chunk_length_s: 30, stride_length_s: 5,
+                                 return_timestamps: true, no_repeat_ngram_size: 6 });
+    for (const ch of (out.chunks || [{ timestamp: [0, segDur], text: out.text }])) {
+      const u = unloop(ch.text || ""); if (!u.text) continue;
+      const s = off + (ch.timestamp?.[0] ?? 0), e = off + (ch.timestamp?.[1] ?? segDur);
+      r.cues.push({ s, e: Math.max(e, s + 0.5), text: u.text, flag: u.flagged });
+    }
+    render(); ["dl","srt","copy"].forEach(id => $(id).disabled = false);
+    const done = (b + 1) / nb; prog(done);
+    const el = (performance.now() - t0)/1000;
+    status("Fichier " + (idx+1) + "/" + files.length + " (" + mode + ") : " + fmt(Math.min(total, (b+1)*BLOCK)) + " / " + fmt(total) +
+           " - reste environ " + Math.ceil(el/done*(1-done)/60) + " min pour ce fichier");
+  }
+  if (!stopFlag && $("auto").checked) { save(base(f.name) + " - transcription.txt", toTxt(r)); save(base(f.name) + ".srt", toSrt(r)); }
+  return r;
+}
+
+$("go").onclick = async () => {
+  $("go").disabled = true; $("stop").disabled = false; stopFlag = false; results = [];
+  try {
+    const { asr, mode } = await load($("model").value);
+    for (let i = 0; i < files.length && !stopFlag; i++) {
+      $("li" + i).textContent = "▶ " + files[i].name;
+      await transcribe(files[i], i, asr, mode);
+      $("li" + i).textContent = (stopFlag ? "⏹ " : "✅ ") + files[i].name;
+    }
+    status(stopFlag ? "Arrêté. Le texte déjà transcrit peut être téléchargé." : "Terminé. Les fichiers .txt et .srt sont dans vos Téléchargements.");
+  } catch (e) { console.error(e); status("Erreur : " + e.message); }
+  $("go").disabled = false; $("stop").disabled = true;
+};
+$("stop").onclick = () => { stopFlag = true; status("Arrêt après le bloc en cours…"); };
+$("dl").onclick = () => results.forEach(r => save(base(r.name) + " - transcription.txt", toTxt(r)));
+$("srt").onclick = () => results.forEach(r => save(base(r.name) + ".srt", toSrt(r)));
+$("copy").onclick = async () => { await navigator.clipboard.writeText(results.map(toTxt).join("\n\n")); status("Texte copié."); };
+</script>
+</body>
+</html>
