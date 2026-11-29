@@ -463,7 +463,19 @@ footer a{color:var(--band-fg)}
     <p class="lead">Des parcours issus des messages, pour retenir et approfondir : quiz, cartes de mémorisation et révisions programmées au bon moment.</p>
   </div>
 
-   <section class="block" style="padding-top:28px" id="member">
+   <section class="block" style="padding-top:28px" id="lock">
+    <div class="wrap">
+      <form class="card" id="lock-form" novalidate style="max-width:520px">
+        <h3>Espace réservé aux membres</h3>
+        <p>Les formations sont accessibles aux membres de l'Église. Saisissez le code membre qui vous a été communiqué.</p>
+        <label for="lock-code">Code membre<input id="lock-code" type="password" autocomplete="off" required></label>
+        <button class="btn btn-primary" type="submit" id="lock-btn">Accéder aux formations</button>
+        <p class="small" id="lock-status" role="status" aria-live="polite"></p>
+        <p class="small">Pas encore membre ? <a href="#adhesion">Faire une demande d'adhésion</a></p>
+      </form>
+    </div>
+  </section>
+  <section class="block" style="padding-top:28px" id="member" hidden>
     <div class="wrap">
       <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:18px">
         <span class="demo-flag">Votre progression est enregistrée sur cet appareil</span>
@@ -534,7 +546,7 @@ footer a{color:var(--band-fg)}
           <ol class="steps" style="grid-template-columns:1fr">
             <li><b>1</b><strong>Vous faites la demande</strong><span>Via ce formulaire.</span></li>
             <li><b>2</b><strong>Un temps d'échange</strong><span>En visio avec le pasteur ou un responsable.</span></li>
-            <li><b>3</b><strong>Bienvenue</strong><span>Vous recevez les informations pour participer à la vie de l'Église.</span></li>
+            <li><b>3</b><strong>Bienvenue</strong><span>Vous recevez les informations pour participer à la vie de l'Église, dont le code d'accès aux formations.</span></li>
           </ol>
         </div>
       </div>
@@ -639,47 +651,8 @@ footer a{color:var(--band-fg)}
   document.getElementById('rp-search').addEventListener('input', function(e){ renderThemes(e.target.value); });
 
   /* ---------- Formations data ---------- */
-  var MODS = [
-    {id:'recevoir', t:'Recevoir', s:'Le salut est un don, pas un salaire.',
-     q:[
-      {q:'Selon Éphésiens 2:8, par quel moyen sommes-nous sauvés par la grâce ?', o:['Par nos œuvres','Par le moyen de la foi','Par notre fidélité','Par la loi'], a:1, e:'« Car c\'est par la grâce que vous êtes sauvés, par le moyen de la foi. » (Éph 2:8)'},
-      {q:'Pourquoi, selon Éphésiens 2:9, le salut ne vient-il pas des œuvres ?', o:['Parce que les œuvres sont mauvaises','Afin que personne ne se glorifie','Parce que la loi est abolie','Afin que nous restions humbles devant les hommes'], a:1, e:'« Ce n\'est point par les œuvres, afin que personne ne se glorifie. » (Éph 2:9)'},
-      {q:'D\'après Jean 1:17, par qui la grâce et la vérité sont-elles venues ?', o:['Par Moïse','Par les prophètes','Par Jésus-Christ','Par les apôtres'], a:2, e:'« La loi a été donnée par Moïse, la grâce et la vérité sont venues par Jésus-Christ. » (Jn 1:17)'},
-      {q:'Selon Romains 6:23, quel est le don gratuit de Dieu ?', o:['La prospérité','La vie éternelle en Jésus-Christ','La loi','Le pardon conditionnel'], a:1, e:'« Le don gratuit de Dieu, c\'est la vie éternelle en Jésus-Christ notre Seigneur. » (Rm 6:23)'}
-     ],
-     c:[
-      {f:'Éphésiens 2:8', b:'Car c\'est par la grâce que vous êtes sauvés, par le moyen de la foi. Et cela ne vient pas de vous, c\'est le don de Dieu.'},
-      {f:'Éphésiens 2:9', b:'Ce n\'est point par les œuvres, afin que personne ne se glorifie.'},
-      {f:'Jean 1:17', b:'Car la loi a été donnée par Moïse, la grâce et la vérité sont venues par Jésus-Christ.'},
-      {f:'Romains 6:23', b:'Car le salaire du péché, c\'est la mort ; mais le don gratuit de Dieu, c\'est la vie éternelle en Jésus-Christ notre Seigneur.'}
-     ]},
-    {id:'vivre', t:'Vivre', s:'La grâce enseigne et transforme au quotidien.',
-     q:[
-      {q:'Selon Tite 2:11-12, que fait la grâce de Dieu qui a été manifestée ?', o:['Elle nous condamne','Elle nous enseigne','Elle nous oblige','Elle nous éprouve'], a:1, e:'« Elle nous enseigne à renoncer à l\'impiété et aux convoitises mondaines… » (Tt 2:12)'},
-      {q:'D\'après Romains 6:14, pourquoi le péché n\'a-t-il point de pouvoir sur nous ?', o:['Parce que nous faisons assez d\'efforts','Parce que nous sommes sous la grâce','Parce que nous observons la loi','Parce que nous jeûnons'], a:1, e:'« Vous êtes, non sous la loi, mais sous la grâce. » (Rm 6:14)'},
-      {q:'En 2 Corinthiens 12:9, où la puissance de Dieu s\'accomplit-elle ?', o:['Dans la force','Dans la faiblesse','Dans le succès','Dans le sacrifice'], a:1, e:'« Ma grâce te suffit, car ma puissance s\'accomplit dans la faiblesse. » (2 Co 12:9)'},
-      {q:'Selon Galates 2:20, qui vit désormais dans le croyant ?', o:['Sa nouvelle volonté','La loi','Christ','Son ancien moi purifié'], a:2, e:'« Ce n\'est plus moi qui vis, c\'est Christ qui vit en moi. » (Ga 2:20)'}
-     ],
-     c:[
-      {f:'Tite 2:11', b:'Car la grâce de Dieu, source de salut pour tous les hommes, a été manifestée.'},
-      {f:'Romains 6:14', b:'Car le péché n\'aura point de pouvoir sur vous, puisque vous êtes, non sous la loi, mais sous la grâce.'},
-      {f:'2 Corinthiens 12:9', b:'Ma grâce te suffit, car ma puissance s\'accomplit dans la faiblesse.'},
-      {f:'Galates 2:20', b:'J\'ai été crucifié avec Christ ; et si je vis, ce n\'est plus moi qui vis, c\'est Christ qui vit en moi.'}
-     ]},
-    {id:'partager', t:'Partager', s:'Porteurs de la parole de la réconciliation.',
-     q:[
-      {q:'Selon 2 Corinthiens 5:18, quel ministère Dieu nous a-t-il donné ?', o:['Le ministère de la loi','Le ministère de la réconciliation','Le ministère du jugement','Le ministère de la condamnation'], a:1, e:'« … qui nous a donné le ministère de la réconciliation. » (2 Co 5:18)'},
-      {q:'En 2 Corinthiens 5:19, qu\'est-ce que Dieu n\'impute point aux hommes ?', o:['Leurs dettes','Leurs offenses','Leurs promesses','Leurs prières'], a:1, e:'« … en n\'imputant point aux hommes leurs offenses. » (2 Co 5:19)'},
-      {q:'Complétez Matthieu 10:8 : « Vous avez reçu gratuitement… »', o:['« …priez sans cesse. »','« …donnez gratuitement. »','« …gardez fidèlement. »','« …rendez au centuple. »'], a:1, e:'« Vous avez reçu gratuitement, donnez gratuitement. » (Mt 10:8)'},
-      {q:'Selon 2 Corinthiens 5:20, quelle fonction exerçons-nous pour Christ ?', o:['Juges','Ambassadeurs','Gardiens','Serviteurs de la loi'], a:1, e:'« Nous faisons donc les fonctions d\'ambassadeurs pour Christ. » (2 Co 5:20)'}
-     ],
-     c:[
-      {f:'2 Corinthiens 5:18', b:'Et tout cela vient de Dieu, qui nous a réconciliés avec lui par Christ, et qui nous a donné le ministère de la réconciliation.'},
-      {f:'2 Corinthiens 5:19', b:'Car Dieu était en Christ, réconciliant le monde avec lui-même, en n\'imputant point aux hommes leurs offenses, et il a mis en nous la parole de la réconciliation.'},
-      {f:'Matthieu 10:8', b:'Vous avez reçu gratuitement, donnez gratuitement.'},
-      {f:'2 Corinthiens 5:20', b:'Nous faisons donc les fonctions d\'ambassadeurs pour Christ.'}
-     ]}
-  ];
+  var MODS = []; // contenu chiffré : déverrouillé avec le code membre
+  var LOCKED = {"s":"wMwPE8Edb7bxF2/hfVPIkA==","i":"ZxhkTx0HBhvxyJaJ","n":600000,"c":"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"};
   var BOXES = [0,1,3,7,21]; // intervals in days per Leitner box
   var BADGES = [
     {id:'first', t:'Premier pas', test:function(p){ return p.xp>0; }},
@@ -803,7 +776,29 @@ footer a{color:var(--band-fg)}
   });
   document.getElementById('review-btn').onclick=function(){ runCards(dueCards(), 'Révision du jour'); };
 
-  renderDash();
+  /* ---------- Accès membres (déchiffrement local) ---------- */
+  function b64u(s){ return Uint8Array.from(atob(s), function(ch){ return ch.charCodeAt(0); }); }
+  async function unlock(code){
+    var te = new TextEncoder();
+    var base = await crypto.subtle.importKey('raw', te.encode(code), 'PBKDF2', false, ['deriveKey']);
+    var key = await crypto.subtle.deriveKey({name:'PBKDF2', salt:b64u(LOCKED.s), iterations:LOCKED.n, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['decrypt']);
+    var pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:b64u(LOCKED.i)}, key, b64u(LOCKED.c));
+    MODS = JSON.parse(new TextDecoder().decode(pt));
+    document.getElementById('lock').hidden = true;
+    document.getElementById('member').hidden = false;
+    renderDash();
+  }
+  document.getElementById('lock-form').addEventListener('submit', function(e){
+    e.preventDefault();
+    var st = document.getElementById('lock-status'), v = document.getElementById('lock-code').value.trim();
+    if (!v){ st.textContent = 'Saisissez le code membre.'; return; }
+    st.textContent = 'Vérification…'; document.getElementById('lock-btn').disabled = true;
+    unlock(v).then(function(){ try{ localStorage.setItem('epr-code', v); }catch(_){} st.textContent=''; })
+      .catch(function(){ st.textContent = 'Code incorrect. Vérifiez-le ou contactez l\'Église.'; })
+      .then(function(){ document.getElementById('lock-btn').disabled = false; });
+  });
+  (function(){ var saved=null; try{ saved = localStorage.getItem('epr-code'); }catch(_){}
+    if (saved) unlock(saved).catch(function(){ try{ localStorage.removeItem('epr-code'); }catch(_){} }); })();
 
   /* ---------- Join form ---------- */
   document.getElementById('join-form').addEventListener('submit', function(e){
