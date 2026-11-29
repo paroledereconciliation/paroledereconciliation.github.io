@@ -640,7 +640,7 @@ footer a{color:var(--band-fg)}
     THEMES.forEach(function(th){
       var hay = (th.t+' '+th.d).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
       if (q && hay.indexOf(q) < 0) return; n++;
-      var b = document.createElement('a'); b.className='theme'; b.style.textDecoration='none'; b.style.color='inherit'; b.target='_blank'; b.rel='noopener'; b.href='https://www.youtube.com/@paroledereconciliation/search?query='+encodeURIComponent(th.q||th.t);
+      var b = document.createElement('a'); b.className='theme'; b.style.textDecoration='none'; b.style.color='inherit'; b.target='_blank'; b.rel='noopener'; b.href='https://www.youtube.com/results?search_query='+encodeURIComponent('Parole de Réconciliation '+(th.q||th.t));
       b.innerHTML = '<span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+th.ic+'"/></svg></span><h4></h4><p></p><span class="meta">Voir les messages →</span>';
       b.querySelector('h4').textContent = th.t; b.querySelector('p').textContent = th.d;
       themesEl.appendChild(b);
